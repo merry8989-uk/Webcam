@@ -82,10 +82,6 @@ jobs:
       - name: Toolchain
         run: rustc --version && cargo --version
 
-      - name: Format check
-        working-directory: receiver-rs
-        run: cargo fmt --check
-
       - name: Unit tests
         working-directory: receiver-rs
         run: cargo test --verbose

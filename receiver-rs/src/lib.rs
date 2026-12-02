@@ -92,10 +92,6 @@ impl<R: BufRead> MultipartReader<R> {
         true
     }
 
-    fn find(&self, needle: &[u8]) -> Option<usize> {
-        find_in(&self.buffer, needle)
-    }
-
     /// Returns the next part's payload, or None when the stream ends.
     pub fn next_part(&mut self) -> Option<Vec<u8>> {
         // Walk to the next delimiter.

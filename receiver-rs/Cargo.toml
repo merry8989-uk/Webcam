@@ -8,7 +8,7 @@ license = "MIT"
 [dependencies]
 # Blocking HTTP client with rustls. Kept to two dependencies on purpose: this
 # tool has to build on a bare CI runner and on a clean Windows machine.
-ureq = { version = "2", default-features = true }
+ureq = { version = "2", features = ["json"] }
 serde_json = "1"
 
 [profile.release]

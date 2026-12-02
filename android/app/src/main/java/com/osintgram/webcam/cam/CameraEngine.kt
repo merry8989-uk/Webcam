@@ -66,6 +66,14 @@ class CameraEngine(private val context: Context) {
     @Volatile
     var onFrame: ((ByteArray) -> Unit)? = null
 
+    /** Called with (encode nanos, byte count) after each frame is compressed. */
+    @Volatile
+    var onEncoded: ((Long, Int) -> Unit)? = null
+
+    /** Called when a frame is skipped because the frame-rate cap was reached. */
+    @Volatile
+    var onSkipped: (() -> Unit)? = null
+
     /** Latest JPEG, served by /snapshot.jpg. */
     @Volatile
     var lastFrame: ByteArray? = null
@@ -330,8 +338,13 @@ class CameraEngine(private val context: Context) {
     private fun processFrame(image: ImageProxy) {
         try {
             val now = SystemClock.elapsedRealtime()
-            if (now - lastSentAt < frameIntervalMs) return
+            if (now - lastSentAt < frameIntervalMs) {
+                onSkipped?.invoke()
+                return
+            }
+            val startedAt = System.nanoTime()
             val jpeg = image.toJpeg(settings) ?: return
+            onEncoded?.invoke(System.nanoTime() - startedAt, jpeg.size)
             lastSentAt = now
             lastFrame = jpeg
             framesSinceTick.incrementAndGet()

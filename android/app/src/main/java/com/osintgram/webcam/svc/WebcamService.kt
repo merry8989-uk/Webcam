@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -20,14 +21,19 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.osintgram.webcam.MainActivity
 import com.osintgram.webcam.R
+import com.osintgram.webcam.app.SessionManager
 import com.osintgram.webcam.cam.AudioStreamer
 import com.osintgram.webcam.cam.Broadcaster
 import com.osintgram.webcam.cam.CameraEngine
 import com.osintgram.webcam.core.CamController
 import com.osintgram.webcam.core.CamSettings
+import com.osintgram.webcam.core.CamState
 import com.osintgram.webcam.core.DiagnosticsLogger
 import com.osintgram.webcam.core.Prefs
+import com.osintgram.webcam.core.SettingsValidator
+import com.osintgram.webcam.net.HttpServer
 import com.osintgram.webcam.net.WebServer
+import com.osintgram.webcam.stream.StreamMetrics
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.net.Inet4Address
@@ -37,9 +43,11 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps the camera and the HTTP server alive while the app is in the
- * background or the screen is off: a foreground service with the camera and
- * microphone types, plus a partial wake lock.
+ * Owns the camera, the microphone and the HTTP server.
+ *
+ * A foreground service with the camera and microphone types plus a partial
+ * wake lock, so streaming continues with the screen off. Stopping it revokes
+ * every paired session and closes every stream.
  */
 class WebcamService : LifecycleService() {
 
@@ -48,6 +56,10 @@ class WebcamService : LifecycleService() {
         private const val ACTION_STOP = "com.osintgram.webcam.action.STOP"
         private const val CHANNEL_ID = "webcam_server"
         private const val NOTIFICATION_ID = 42
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
 
         fun start(context: Context) {
             val intent = Intent(context, WebcamService::class.java).setAction(ACTION_START)
@@ -61,10 +73,13 @@ class WebcamService : LifecycleService() {
     }
 
     private lateinit var engine: CameraEngine
+    private lateinit var http: HttpServer
     private lateinit var server: WebServer
     private lateinit var audioStreamer: AudioStreamer
+
     private val video = Broadcaster<ByteArray>(capacity = 1)
     private val audio = Broadcaster<ByteArray>(capacity = 8)
+    private val metrics = StreamMetrics()
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var ticker: ScheduledExecutorService? = null
@@ -75,6 +90,7 @@ class WebcamService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         DiagnosticsLogger.log("service", "onCreate")
+        isRunning = true
 
         createChannel()
         startForegroundWithType()
@@ -83,34 +99,43 @@ class WebcamService : LifecycleService() {
         engine = CameraEngine(applicationContext)
         CameraEngine.instance = engine
         engine.onFrame = { jpeg -> video.publish(jpeg) }
-
+        engine.onEncoded = { nanos, bytes ->
+            metrics.onFrame(nanos, bytes, SystemClock.elapsedRealtime())
+        }
+        engine.onSkipped = { metrics.onDropped() }
         audioStreamer.onChunk = { chunk -> audio.publish(chunk) }
 
+        val port = Prefs.app.value.port
+        http = HttpServer(port, logger = { message -> DiagnosticsLogger.log("http", message) })
         server = WebServer(
-            context = applicationContext,
+            html = { readControlPage() },
+            sessions = SessionManager.sessions,
+            pairing = SessionManager.pairing,
+            authorizer = SessionManager.authorizer,
+            state = { CamController.state.value },
+            settings = { CamController.settings.value },
+            capabilities = { capabilities() },
+            applySettings = { input -> applySettings(input) },
             video = video,
             audio = audio,
             snapshot = { engine.lastFrame },
-            onStartRequested = {
-                main.post {
-                    engine.start(this)
-                    syncAudio(CamController.settings.value)
-                }
-            },
-            onStopRequested = {
-                // Give the HTTP response a moment to leave the phone.
-                main.postDelayed({ stopSelf() }, 400)
-            },
+            metrics = { metrics.snapshot(CamController.state.value.fps) },
+            onStart = { main.post { startCamera() } },
+            onStop = { main.post { stopCamera() } },
+            legacyEnabled = true,
         )
+        http.handler = server
 
-        if (server.start()) {
-            DiagnosticsLogger.log("service", "server on port ${server.port}")
+        if (http.start()) {
+            DiagnosticsLogger.log("service", "server on port ${http.boundPort}")
+            CamController.updateState { it.copy(port = http.boundPort, error = null) }
         } else {
-            CamController.updateState { it.copy(error = "Port ${Prefs.app.value.port} is busy") }
+            CamController.updateState {
+                it.copy(error = "Port $port is in use. Change it in Settings.")
+            }
         }
 
-        engine.start(this)
-        syncAudio(CamController.settings.value)
+        startCamera()
 
         lifecycleScope.launch {
             CamController.settings.drop(1).collect { settings ->
@@ -133,18 +158,51 @@ class WebcamService : LifecycleService() {
 
     override fun onDestroy() {
         DiagnosticsLogger.log("service", "onDestroy")
+        isRunning = false
         ticker?.shutdownNow()
         ticker = null
         runCatching { engine.shutdown() }
         if (CameraEngine.instance === engine) CameraEngine.instance = null
-        runCatching { server.stop() }
+        runCatching { http.stop() }
         runCatching { audioStreamer.stop() }
         audioRunning = false
+        // Every paired device is forgotten when streaming stops.
+        SessionManager.reset()
+        metrics.reset()
         releaseWakeLock()
         CamController.updateState {
-            it.copy(running = false, fps = 0f, videoClients = 0, audioClients = 0, audioActive = false)
+            it.copy(
+                running = false, fps = 0f, videoClients = 0, audioClients = 0,
+                audioActive = false, audioLevel = 0f, pairedDevices = 0,
+            )
         }
         super.onDestroy()
+    }
+
+    // ------------------------------------------------------------ camera ----
+
+    private fun startCamera() {
+        if (ContextCompat.checkSelfPermission(
+                this, Manifest.permission.CAMERA,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            CamController.updateState {
+                it.copy(error = "Camera permission is not granted.")
+            }
+            return
+        }
+        engine.start(this)
+        syncAudio(CamController.settings.value)
+    }
+
+    private fun stopCamera() {
+        engine.stop()
+        audioStreamer.stop()
+        audioRunning = false
+        CamController.updateState {
+            it.copy(running = false, fps = 0f, audioActive = false, audioLevel = 0f)
+        }
+        refreshNotification()
     }
 
     private fun syncAudio(settings: CamSettings) {
@@ -163,6 +221,40 @@ class WebcamService : LifecycleService() {
         CamController.updateState { it.copy(audioActive = audioRunning) }
     }
 
+    // -------------------------------------------------------------- api ----
+
+    private fun capabilities(): SettingsValidator.Capabilities {
+        val live = CamController.state.value
+        return SettingsValidator.Capabilities(
+            minIso = live.minIso,
+            maxIso = live.maxIso,
+            minExposureNs = live.minExposureNs,
+            maxExposureNs = live.maxExposureNs,
+            maxZoom = live.maxZoom.coerceAtLeast(1f),
+            supportsManualExposure = live.maxIso > live.minIso,
+            supportsManualFocus = true,
+            supportsTorch = true,
+        )
+    }
+
+    private fun applySettings(input: Map<String, String>): SettingsValidator.Outcome {
+        val outcome = SettingsValidator.apply(
+            CamController.settings.value, input, capabilities(),
+        )
+        if (outcome.changed) CamController.update { outcome.settings }
+        if (outcome.rejected.isNotEmpty()) {
+            DiagnosticsLogger.log("api", "rejected settings: ${outcome.rejected.joinToString()}")
+        }
+        return outcome
+    }
+
+    private fun readControlPage(): String =
+        applicationContext.resources.openRawResource(R.raw.control).use {
+            it.readBytes().toString(Charsets.UTF_8)
+        }
+
+    // ----------------------------------------------------------- ticker ----
+
     private fun startTicker() {
         val executor = Executors.newSingleThreadScheduledExecutor()
         ticker = executor
@@ -171,13 +263,16 @@ class WebcamService : LifecycleService() {
                 val frames = engine.takeFrameCount()
                 val ip = if (ticks % 5 == 0) localIpAddress() else CamController.state.value.ip
                 ticks++
+                val level = if (audioRunning) audioStreamer.level else 0f
                 CamController.updateState {
                     it.copy(
                         fps = frames.toFloat(),
                         videoClients = video.clientCount,
                         audioClients = audio.clientCount,
+                        audioLevel = level,
+                        pairedDevices = SessionManager.pairedCount(),
                         ip = ip,
-                        port = server.port,
+                        port = http.boundPort,
                     )
                 }
                 refreshNotification()
@@ -197,10 +292,12 @@ class WebcamService : LifecycleService() {
                 }
             }
             ""
-        } catch (e: Exception) {
+        } catch (error: Exception) {
             ""
         }
     }
+
+    // ----------------------------------------------------- notification ----
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -210,7 +307,7 @@ class WebcamService : LifecycleService() {
             getString(R.string.notification_channel),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Shows the webcam URL while streaming"
+            description = "Shows the webcam URL and pairing state while streaming"
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -231,32 +328,34 @@ class WebcamService : LifecycleService() {
         }
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(), type)
-        } catch (e: Exception) {
-            // Missing camera permission or a blocked foreground start: report it
-            // to the UI instead of crashing the app.
-            DiagnosticsLogger.log("service", "startForeground failed: ${e.message}")
-            CamController.updateState { it.copy(error = "Foreground service refused: ${e.message}") }
+        } catch (error: Exception) {
+            DiagnosticsLogger.log("service", "startForeground failed: ${error.javaClass.simpleName}")
+            CamController.updateState {
+                it.copy(error = "Android refused the foreground service: ${error.message}")
+            }
             stopSelf()
         }
     }
 
     private fun buildNotification(): Notification {
-        val state = CamController.state.value
+        val live = CamController.state.value
+        val status = when {
+            !live.running -> "Camera stopped"
+            live.videoClients > 0 -> "${live.videoClients} client(s) watching"
+            live.pairedDevices > 0 -> "Paired, waiting for a viewer"
+            else -> "Waiting for pairing"
+        }
         val openIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
+            this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stopIntent = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, WebcamService::class.java).setAction(ACTION_STOP),
+            this, 1, Intent(this, WebcamService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
-            .setContentText("${state.url}  •  ${state.videoClients} client(s)")
+            .setContentText("${live.url}  •  $status")
             .setSmallIcon(R.drawable.ic_stat_webcam)
             .setOngoing(true)
             .setSilent(true)

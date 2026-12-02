@@ -27,6 +27,11 @@ class AudioStreamer {
     @Volatile
     var gain: Float = 1f
 
+    /** Peak level of the last chunk, 0..1, for the UI meter. */
+    @Volatile
+    var level: Float = 0f
+        private set
+
     @Volatile
     private var running = false
 
@@ -104,13 +109,17 @@ class AudioStreamer {
                 continue
             }
             val g = gain
+            var peak = 0
             for (i in 0 until read) {
                 var value = (samples[i] * g).toInt()
                 if (value > Short.MAX_VALUE) value = Short.MAX_VALUE.toInt()
                 if (value < Short.MIN_VALUE) value = Short.MIN_VALUE.toInt()
+                val magnitude = if (value < 0) -value else value
+                if (magnitude > peak) peak = magnitude
                 bytes[i * 2] = (value and 0xFF).toByte()
                 bytes[i * 2 + 1] = ((value shr 8) and 0xFF).toByte()
             }
+            level = peak / 32768f
             val chunk = bytes.copyOf(read * 2)
             onChunk?.invoke(chunk)
         }

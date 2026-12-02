@@ -92,7 +92,7 @@
       <a class="btn primary" href="https://github.com/merry8989-uk/Webcam/releases/latest">Download the APK</a>
       <a class="btn" href="https://github.com/merry8989-uk/Webcam">Source on GitHub</a>
     </div>
-    <p class="note" style="margin-top:18px">Version 1.0.0 · Android 8.0+ · Windows 10/11 receiver · macOS and Linux via OBS or a browser</p>
+    <p class="note" style="margin-top:18px">Version 2.0.0 · Android 8.0+ · Windows 10/11 receiver · macOS and Linux via OBS or a browser</p>
   </div>
 </header>
 
@@ -115,14 +115,25 @@
       <p>Open the app, grant camera and microphone, press <strong>Start webcam</strong>. It shows a URL such as <code>http://192.168.1.5:8080</code>.</p>
     </div>
     <div class="card">
-      <h3>2 · Open it on the PC</h3>
-      <p>That URL is the live preview and the complete control panel — no install needed. Or run the Windows receiver for a virtual camera.</p>
+      <h3>2 · Pair it</h3>
+      <p>Open that address on the PC and type the 6-digit code the phone shows. That page is the live preview and the complete control panel — no install needed.</p>
     </div>
     <div class="card">
       <h3>3 · Pick the camera</h3>
       <p>In Zoom, Teams or Meet choose <strong>OBS Virtual Camera</strong> (Windows and macOS) — the phone now appears as a normal webcam.</p>
     </div>
   </div>
+
+  <h2>Security</h2>
+  <p class="sub">A phone camera on a shared network is a camera anyone can watch unless something stops them.</p>
+  <table>
+    <tr><th>Control</th><th>How it works</th></tr>
+    <tr><td>Pairing</td><td>The phone shows a 6-digit code; a device exchanges it for a session. Video, audio, snapshots, state and every control route require that session.</td></tr>
+    <tr><td>Short-lived codes</td><td>Codes expire in two minutes, work once, and die after five wrong guesses.</td></tr>
+    <tr><td>Sessions</td><td>32 random bytes, compared in constant time, 12-hour expiry, eight at a time, all revoked when streaming stops.</td></tr>
+    <tr><td>Device list</td><td>The Devices tab shows every paired client with its last-seen time, and can revoke one or all.</td></tr>
+    <tr><td>Hardened server</td><td>Request and header limits, method checks, bounded workers, connection cap, sockets closed on stop, no stack traces in responses.</td></tr>
+  </table>
 
   <h2>Every feature</h2>
 

@@ -21,6 +21,12 @@ data class CamState(
     val android: String = "",
     val startedAt: Long = 0L,
     val audioActive: Boolean = false,
+    /** 0..1 microphone level, for the meter in the UI. */
+    val audioLevel: Float = 0f,
+    /** Devices currently paired to this session. */
+    val pairedDevices: Int = 0,
+    /** Frames the encoder skipped because the frame-rate cap was reached. */
+    val droppedFrames: Long = 0L,
 ) {
     val url: String get() = if (ip.isBlank()) "http://<phone-ip>:$port" else "http://$ip:$port"
 }

@@ -52,8 +52,27 @@ and the PC needs no driver.
 
 1. Install the APK from [Releases](../../releases), open **Wireless Webcam**.
 2. Grant camera and microphone access, then press **Start webcam**.
-3. The phone shows a URL such as `http://192.168.1.5:8080`. Open it on the PC.
-4. That page is the live preview and the full control panel.
+3. The phone shows an address such as `http://192.168.1.5:8080` and a 6-digit
+   **pairing code**.
+4. Open the address on the PC and type the code. That page is the live preview
+   and the full control panel.
+
+Since 2.0 the code is required: video, audio, snapshots and every control route
+need a session, so nobody else on the Wi-Fi can watch or steer the camera. The
+code expires after two minutes and dies after five wrong guesses; the Devices
+tab lists who is connected and can revoke anyone.
+
+## The four tabs
+
+- **Camera** — preview, address and pairing code, one start/stop action, quick
+  controls (lens, torch, mirror, mic), and a health row with measured fps,
+  dropped frames and viewers.
+- **Studio** — resolution, frame rate, JPEG quality, zoom, rotation, manual ISO
+  and shutter, EV, white balance with gains, focus, and camera profiles.
+- **Devices** — the pairing code, every paired device with its last-seen time,
+  revoke one, disconnect all.
+- **Settings** — theme, accent, text size, port, notification, permissions,
+  diagnostics, reset, about.
 
 ## Windows: use it as a real webcam
 
@@ -81,20 +100,24 @@ Both open the standard streams directly, so no receiver is needed:
 
 ## HTTP API
 
+Pairing is the only public write route; everything else needs a session
+(`Authorization: Bearer <token>` or the `ww_session` cookie).
+
 | Route | What it returns |
 |---|---|
-| `/` | Control panel (HTML) |
-| `/video` | `multipart/x-mixed-replace` MJPEG stream |
-| `/snapshot.jpg` | One JPEG |
-| `/audio` | Live WAV, 48 kHz mono PCM16 |
-| `/api/state` | JSON: settings, live state, sensor ranges |
-| `/api/set?key=value&…` | Change a setting, returns the new state |
-| `/api/start`, `/api/stop` | Start or stop the camera |
-| `/health` | `ok` |
+| `GET /` | Control panel (HTML, pairs itself) |
+| `GET /api/v2/health` | `{status, apiVersion, paired}` |
+| `POST /api/v2/pair` | `{code, device}` → session token |
+| `GET /api/v2/state` | Full state: session, stream, camera, capabilities |
+| `PATCH /api/v2/camera/settings` | Validated settings, reports applied and rejected |
+| `POST /api/v2/stream/start`, `/stop` | Camera control |
+| `GET /api/v2/stream/video` | MJPEG |
+| `GET /api/v2/stream/audio` | Live WAV, 48 kHz mono PCM16 |
+| `GET /api/v2/snapshot.jpg` | One JPEG |
 
-Settable keys: `zoom`, `mirror`, `torch`, `rotation`, `quality`, `fps`,
-`resolution`, `lens`, `audio`, `audioGain`, `manual`, `iso`, `exposureUs`,
-`ev`, `awb`, `gainR`, `gainB`, `focus`, `focusDistance`.
+Legacy routes from 1.0 (`/video`, `/audio`, `/snapshot.jpg`, `/api/state`,
+`/api/set`, `/api/start`, `/api/stop`) still answer, now authenticated, so old
+clients keep working. Full contract: [docs/API_V2.md](docs/API_V2.md).
 
 ## Permissions
 
@@ -127,15 +150,20 @@ python -m unittest discover -s windows/tests -v
 ```
 android/                     Android app (Kotlin, CameraX, Compose)
   app/src/main/java/com/osintgram/webcam/
+    security/                Pairing, sessions, request authorisation
     cam/                     Camera engine, JPEG encoder, audio capture, broadcaster
-    net/                     HTTP server and routes
-    core/                    Settings, live state, preferences, diagnostics
+    net/                     Hardened HTTP server and routes (v2 + legacy)
+    core/                    Settings, validation, live state, preferences, crash guard
+    stream/                  Stream metrics
+    profile/                 Camera profiles
     svc/                     Foreground service
-    ui/                      Home, Settings, About, diagnostics UI
+    ui/                      Camera, Studio, Devices, Settings, About, diagnostics
     update/                  In-app update check and install
   app/src/main/res/raw/control.html   The browser control panel
+  app/src/test/                      JVM unit tests (44)
 windows/                     Windows receiver (Python) + virtual camera helper
-docs/                        Public app page and setup/permission notes
+receiver-rs/                 Rust headless receiver (pair / state / stream / bench)
+docs/                        Public page, API, security, architecture, testing
 ```
 
 ## Contact

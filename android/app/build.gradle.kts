@@ -12,8 +12,8 @@ android {
         applicationId = "com.osintgram.webcam"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
     }
 
     // Release signing is read from environment variables so no key material
@@ -56,6 +56,10 @@ android {
         buildConfig = true   // BuildConfig.VERSION_NAME, used by the updater
     }
 
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
@@ -88,4 +92,6 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
 
     testImplementation(libs.junit)
+    // Real org.json on the unit-test classpath: the android.jar stub returns null.
+    testImplementation(libs.json)
 }

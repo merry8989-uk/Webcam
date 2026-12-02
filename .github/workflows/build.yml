@@ -37,6 +37,17 @@ jobs:
       - name: Assemble debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
 
+      - name: Unit tests
+        run: gradle --no-daemon --stacktrace testDebugUnitTest
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-report
+          path: android/app/build/reports/tests/
+          if-no-files-found: warn
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -58,3 +69,27 @@ jobs:
 
       - name: Transport tests (no phone needed)
         run: python -m unittest discover -s windows/tests -v
+
+  rust:
+    name: Rust receiver
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Rust stable is preinstalled on the ubuntu runner; no toolchain action
+      # needed, and no third-party action to keep pinned and audited.
+      - name: Toolchain
+        run: rustc --version && cargo --version
+
+      - name: Format check
+        working-directory: receiver-rs
+        run: cargo fmt --check
+
+      - name: Unit tests
+        working-directory: receiver-rs
+        run: cargo test --verbose
+
+      - name: Build release binary
+        working-directory: receiver-rs
+        run: cargo build --release --verbose

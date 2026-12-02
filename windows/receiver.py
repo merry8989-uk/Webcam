@@ -39,6 +39,7 @@ class ReceiverApp:
 
         self.control: stream.ControlClient | None = None
         self.base_url = ""
+        self.token: str | None = None
         self.worker: threading.Thread | None = None
         self.audio_worker: threading.Thread | None = None
         self.stop_event = threading.Event()
@@ -62,7 +63,10 @@ class ReceiverApp:
         top.pack(fill="x", **pad)
         ttk.Label(top, text="Phone address").pack(side="left")
         self.url_var = tk.StringVar(value="192.168.1.5:8080")
-        ttk.Entry(top, textvariable=self.url_var, width=28).pack(side="left", padx=6)
+        ttk.Entry(top, textvariable=self.url_var, width=22).pack(side="left", padx=6)
+        ttk.Label(top, text="Code").pack(side="left")
+        self.code_var = tk.StringVar(value="")
+        ttk.Entry(top, textvariable=self.code_var, width=8).pack(side="left", padx=6)
         ttk.Button(top, text="Connect", command=self.connect).pack(side="left")
         ttk.Button(top, text="Open control panel",
                    command=self.open_panel).pack(side="left", padx=6)
@@ -161,6 +165,10 @@ class ReceiverApp:
 
     # ------------------------------------------------------------ actions ----
     def log(self, message: str) -> None:
+        """Append to the log box. Safe to call from worker threads."""
+        if threading.current_thread() is not threading.main_thread():
+            self.root.after(0, lambda: self.log(message))
+            return
         self.log_box.insert("end", message + "\n")
         self.log_box.see("end")
 
@@ -170,9 +178,33 @@ class ReceiverApp:
         except ValueError as error:
             messagebox.showerror("Address", str(error))
             return
-        self.control = stream.ControlClient(self.base_url)
+
+        self.control = stream.ControlClient(self.base_url, token=self.token)
         try:
             self.state = self.control.state()
+        except PermissionError:
+            # Not paired yet: exchange the code shown on the phone for a token.
+            code = self.code_var.get().strip()
+            if not code:
+                self.status.config(text="Enter the pairing code from the phone")
+                self.log(
+                    "This phone needs pairing: read the 6-digit code on its "
+                    "Devices tab, type it above and press Connect again."
+                )
+                return
+            try:
+                payload = self.control.pair(code, device="Windows receiver")
+                self.token = payload.get("token")
+                self.code_var.set("")
+                self.state = self.control.state()
+            except PermissionError as error:
+                self.status.config(text="Pairing refused")
+                messagebox.showerror("Pairing", str(error))
+                return
+            except ConnectionError as error:
+                self.status.config(text="Cannot reach the phone")
+                messagebox.showerror("Connection", str(error))
+                return
         except ConnectionError as error:
             self.status.config(text="Cannot reach the phone")
             messagebox.showerror(
@@ -180,12 +212,15 @@ class ReceiverApp:
                 f"{error}\n\nCheck the phone is streaming and on the same Wi-Fi.",
             )
             return
+
+        camera = self.state.get("camera", {})
+        live = self.state.get("stream", {})
         self.status.config(
             text=f"{self.state.get('device', 'phone')} · "
-                 f"{self.state.get('width', 0)}x{self.state.get('height', 0)}"
+                 f"{live.get('width', 0)}x{live.get('height', 0)}"
         )
         self.log(f"Connected to {self.base_url}")
-        if self.state.get("camera"):
+        if camera:
             self.sync_controls()
 
     def sync_controls(self) -> None:
@@ -249,7 +284,7 @@ class ReceiverApp:
         self.status.config(text="Stopped")
 
     def run_stream(self) -> None:
-        client = stream.MjpegClient(self.base_url)
+        client = stream.MjpegClient(self.base_url, token=self.token)
         try:
             for jpeg in client.frames():
                 if self.stop_event.is_set():
@@ -281,7 +316,7 @@ class ReceiverApp:
                 )
             )
             return
-        client = stream.WavClient(self.base_url)
+        client = stream.WavClient(self.base_url, token=self.token)
         try:
             with sounddevice.RawOutputStream(
                 samplerate=client.sample_rate, channels=client.channels,

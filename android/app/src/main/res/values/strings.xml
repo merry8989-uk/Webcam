@@ -3,4 +3,7 @@
     <string name="app_name">Wireless Webcam</string>
     <string name="notification_channel">Webcam server</string>
     <string name="notification_title">Webcam streaming</string>
+    <string name="crash_title">The last launch crashed</string>
+    <string name="crash_hint">Long-press the text below, Copy it, and send it over. Nothing is uploaded automatically.</string>
+    <string name="crash_retry">Clear and try again</string>
 </resources>

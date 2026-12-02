@@ -17,7 +17,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-USER_AGENT = "wireless-webcam-receiver/1.0"
+USER_AGENT = "wireless-webcam-receiver/2.0"
+
+
+def _headers(token: str | None = None) -> dict:
+    """Every protected route needs a session token; pairing is the only public one."""
+    headers = {"User-Agent": USER_AGENT}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
 
 
 def _boundary(content_type: str) -> str:
@@ -94,14 +102,13 @@ class _Multipart:
 class MjpegClient:
     """/video as a stream of JPEG frames."""
 
-    def __init__(self, base_url: str, timeout: float = 10.0):
+    def __init__(self, base_url: str, timeout: float = 10.0, token: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.token = token
 
-    def frames(self, path: str = "/video"):
-        request = urllib.request.Request(
-            self.base_url + path, headers={"User-Agent": USER_AGENT}
-        )
+    def frames(self, path: str = "/api/v2/stream/video"):
+        request = urllib.request.Request(self.base_url + path, headers=_headers(self.token))
         with urllib.request.urlopen(request, timeout=self.timeout) as response:
             boundary = _boundary(response.headers.get("Content-Type", ""))
             reader = _Multipart(response, boundary)
@@ -117,17 +124,16 @@ class MjpegClient:
 class WavClient:
     """/audio as a stream of raw PCM chunks, plus the format from the header."""
 
-    def __init__(self, base_url: str, timeout: float = 10.0):
+    def __init__(self, base_url: str, timeout: float = 10.0, token: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.token = token
         self.sample_rate = 48000
         self.channels = 1
         self.bits = 16
 
-    def chunks(self, path: str = "/audio"):
-        request = urllib.request.Request(
-            self.base_url + path, headers={"User-Agent": USER_AGENT}
-        )
+    def chunks(self, path: str = "/api/v2/stream/audio"):
+        request = urllib.request.Request(self.base_url + path, headers=_headers(self.token))
         with urllib.request.urlopen(request, timeout=self.timeout) as response:
             header = response.read(44)
             self._parse_header(header)
@@ -147,34 +153,83 @@ class WavClient:
 
 
 class ControlClient:
-    """/api/state and /api/set."""
+    """/api/v2/* — pairing, state and validated settings."""
 
-    def __init__(self, base_url: str, timeout: float = 5.0):
+    def __init__(self, base_url: str, timeout: float = 5.0, token: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.token = token
+
+    def pair(self, code: str, device: str = "Windows receiver") -> dict:
+        """Exchanges the code shown on the phone for a session token."""
+        body = json.dumps({"code": code, "device": device}).encode()
+        request = urllib.request.Request(
+            self.base_url + "/api/v2/pair",
+            data=body,
+            headers={**_headers(), "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", "replace")
+            raise PermissionError(f"pairing refused ({error.code}): {detail}") from error
+        self.token = payload.get("token")
+        return payload
 
     def state(self) -> dict:
+        return self._get("/api/v2/state")
+
+    def legacy_state(self) -> dict:
         return self._get("/api/state")
 
     def set(self, **values) -> dict:
-        query = urllib.parse.urlencode(
-            {k: v for k, v in values.items() if v is not None}
-        )
-        return self._get("/api/set?" + query)
-
-    def start(self) -> dict:
-        return self._get("/api/start")
-
-    def stop(self) -> dict:
-        return self._get("/api/stop")
-
-    def _get(self, path: str) -> dict:
+        body = json.dumps({k: v for k, v in values.items() if v is not None}).encode()
         request = urllib.request.Request(
-            self.base_url + path, headers={"User-Agent": USER_AGENT}
+            self.base_url + "/api/v2/camera/settings",
+            data=body,
+            headers={**_headers(self.token), "Content-Type": "application/json"},
+            method="PATCH",
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
+        except urllib.error.URLError as error:
+            raise ConnectionError(f"{self.base_url}: {error}") from error
+
+    def start(self) -> dict:
+        return self._post("/api/v2/stream/start")
+
+    def stop(self) -> dict:
+        return self._post("/api/v2/stream/stop")
+
+    def revoke(self) -> dict:
+        return self._post("/api/v2/session/revoke")
+
+    def _post(self, path: str) -> dict:
+        request = urllib.request.Request(
+            self.base_url + path, data=b"{}",
+            headers={**_headers(self.token), "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.URLError as error:
+            raise ConnectionError(f"{self.base_url}{path}: {error}") from error
+
+    def _get(self, path: str) -> dict:
+        request = urllib.request.Request(
+            self.base_url + path, headers=_headers(self.token)
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            if error.code == 401:
+                raise PermissionError("not paired: enter the code shown on the phone") from error
+            raise ConnectionError(f"{self.base_url}{path}: {error}") from error
         except urllib.error.URLError as error:
             raise ConnectionError(f"{self.base_url}{path}: {error}") from error
 

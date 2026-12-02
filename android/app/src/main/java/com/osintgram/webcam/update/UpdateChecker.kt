@@ -19,7 +19,7 @@ data class UpdateInfo(
  */
 object UpdateChecker {
 
-    private const val REPO = "merry8989-uk/wireless-webcam"
+    private const val REPO = "merry8989-uk/Webcam"
     private const val LATEST_API = "https://api.github.com/repos/$REPO/releases/latest"
 
     /** Returns update details if a newer release exists, otherwise null. */

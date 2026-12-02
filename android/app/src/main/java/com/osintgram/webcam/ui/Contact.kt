@@ -17,7 +17,7 @@ object Contact {
     const val EMAIL = "br19shc39@gmail.com"
     const val INSTAGRAM_HANDLE = "osintgram_io"
     const val INSTAGRAM_URL = "https://instagram.com/osintgram_io"
-    const val REPO_URL = "https://github.com/merry8989-uk/wireless-webcam"
+    const val REPO_URL = "https://github.com/merry8989-uk/Webcam"
 
     /** Opens Instagram — the app if installed, else the browser. */
     fun openInstagram(context: Context) {

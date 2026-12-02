@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireless Webcam — control</title>
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #151922; --line: #242a36;
+    --text: #e8edf6; --dim: #93a0b5; --accent: #4fc3f7; --good: #4ade80; --bad: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  .pill {
+    font-size: 12px; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim);
+  }
+  .pill.on { color: #06210f; background: var(--good); border-color: var(--good); font-weight: 600; }
+  .pill.off { color: #2b0a0a; background: var(--bad); border-color: var(--bad); font-weight: 600; }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(300px,1fr); gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--dim); margin: 0 0 10px; font-weight: 600; }
+  #stage { position: relative; background: #000; border-radius: 12px; overflow: hidden; min-height: 240px; display: flex; align-items: center; justify-content: center; }
+  #preview { width: 100%; height: auto; display: block; }
+  #placeholder { color: var(--dim); padding: 40px 16px; text-align: center; }
+  .row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
+  .row label { flex: 0 0 108px; color: var(--dim); font-size: 12.5px; }
+  .row output { flex: 0 0 66px; text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--accent); }
+  input[type=range] { flex: 1; accent-color: var(--accent); min-width: 60px; }
+  select, button, input[type=number] {
+    background: #0e131b; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 9px; font: inherit;
+  }
+  select { flex: 1; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #04222f; border-color: var(--accent); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+  .chip {
+    font-size: 12.5px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: #0e131b; color: var(--dim);
+  }
+  .chip.active { background: rgba(79,195,247,.16); border-color: var(--accent); color: var(--accent); }
+  .toggle { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+  .toggle:last-child { border-bottom: 0; }
+  .toggle span { font-size: 13px; }
+  .switch { position: relative; width: 40px; height: 22px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: #232a36; border-radius: 999px; transition: .15s; cursor: pointer; }
+  .slider::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #8b97a9; border-radius: 50%; transition: .15s; }
+  .switch input:checked + .slider { background: rgba(79,195,247,.35); }
+  .switch input:checked + .slider::before { transform: translateX(18px); background: var(--accent); }
+  .url { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  code { background: #0e131b; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12.5px; color: var(--accent); word-break: break-all; }
+  .hint { color: var(--dim); font-size: 12px; margin-top: 8px; }
+  .stat { display: flex; justify-content: space-between; font-size: 12.5px; padding: 4px 0; color: var(--dim); }
+  .stat b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wireless Webcam</h1>
+  <span id="status" class="pill">connecting…</span>
+  <span id="device" class="pill"></span>
+  <span class="spacer"></span>
+  <button id="btnStart">Start camera</button>
+  <button id="btnStop">Stop</button>
+  <button id="btnSnapshot">Snapshot</button>
+</header>
+
+<main>
+  <section>
+    <div id="stage">
+      <img id="preview" alt="Live camera" hidden>
+      <div id="placeholder">Camera is stopped.<br>Press “Start camera”.</div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Stream</h2>
+      <div class="url">
+        <code id="url">—</code>
+        <button id="btnCopy">Copy URL</button>
+        <a id="openStream" href="#" target="_blank"><button>Open MJPEG stream</button></a>
+        <a id="openAudio" href="#" target="_blank"><button>Open audio</button></a>
+      </div>
+      <div class="hint">Use the MJPEG URL in OBS (Browser source), VLC, or the Windows receiver’s
+        virtual-camera mode. Audio is a live 48 kHz mono WAV stream.</div>
+      <div style="margin-top:12px">
+        <div class="stat"><span>Resolution being streamed</span><b id="statRes">—</b></div>
+        <div class="stat"><span>Encoding rate</span><b id="statFps">—</b></div>
+        <div class="stat"><span>Video clients</span><b id="statClients">—</b></div>
+        <div class="stat"><span>Audio</span><b id="statAudio">—</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>Capture</h2>
+      <div class="chips" id="resChips"></div>
+      <div class="row">
+        <label>Frame rate</label>
+        <select id="fps">
+          <option value="15">15 fps</option>
+          <option value="24">24 fps</option>
+          <option value="30">30 fps</option>
+          <option value="60">60 fps</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>JPEG quality</label>
+        <input type="range" id="quality" min="40" max="100" step="5">
+        <output id="qualityOut"></output>
+      </div>
+      <div class="chips" id="lensChips"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Lens</h2>
+      <div class="row">
+        <label>Zoom</label>
+        <input type="range" id="zoom" min="1" max="8" step="0.1">
+        <output id="zoomOut"></output>
+      </div>
+      <div class="toggle"><span>Mirror (selfie view)</span>
+        <label class="switch"><input type="checkbox" id="mirror"><span class="slider"></span></label></div>
+      <div class="toggle"><span>Torch</span>
+        <label class="switch"><input type="checkbox" id="torch"><span class="slider"></span></label></div>
+      <div class="row">
+        <label>Rotation</label>
+        <select id="rotation">
+          <option value="0">0°</option>
+          <option value="90">90°</option>
+          <option value="180">180°</option>
+          <option value="270">270°</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Exposure</h2>
+      <div class="toggle"><span>Manual ISO &amp; shutter</span>
+        <label class="switch"><input type="checkbox" id="manual"><span class="slider"></span></label></div>
+      <div class="row">
+        <label>ISO</label>
+        <input type="range" id="iso" min="50" max="3200" step="10">
+        <output id="isoOut"></output>
+      </div>
+      <div class="row">
+        <label>Shutter</label>
+        <input type="range" id="shutter" min="0" max="100" step="1">
+        <output id="shutterOut"></output>
+      </div>
+      <div class="row">
+        <label>EV</label>
+        <input type="range" id="ev" min="-3" max="3" step="1">
+        <output id="evOut"></output>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>White balance</h2>
+      <div class="row">
+        <label>Mode</label>
+        <select id="awb"></select>
+      </div>
+      <div class="row">
+        <label>Red gain</label>
+        <input type="range" id="gainR" min="0.2" max="4" step="0.05">
+        <output id="gainROut"></output>
+      </div>
+      <div class="row">
+        <label>Blue gain</label>
+        <input type="range" id="gainB" min="0.2" max="4" step="0.05">
+        <output id="gainBOut"></output>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Focus &amp; audio</h2>
+      <div class="row">
+        <label>Focus</label>
+        <select id="focus"></select>
+      </div>
+      <div class="row">
+        <label>Distance</label>
+        <input type="range" id="focusDistance" min="0" max="20" step="0.1">
+        <output id="focusOut"></output>
+      </div>
+      <div class="toggle"><span>Stream microphone</span>
+        <label class="switch"><input type="checkbox" id="audio"><span class="slider"></span></label></div>
+      <div class="row">
+        <label>Mic gain</label>
+        <input type="range" id="audioGain" min="0" max="4" step="0.1">
+        <output id="audioGainOut"></output>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var state = null;
+  var el = function (id) { return document.getElementById(id); };
+
+  function api(path) {
+    return fetch(path, { cache: 'no-store' }).then(function (r) { return r.json(); });
+  }
+  function set(key, value) {
+    return api('/api/set?' + key + '=' + encodeURIComponent(value)).then(render);
+  }
+  function setMany(pairs) {
+    var q = pairs.map(function (p) { return p[0] + '=' + encodeURIComponent(p[1]); }).join('&');
+    return api('/api/set?' + q).then(render);
+  }
+
+  function chips(container, items, current, onPick) {
+    container.innerHTML = '';
+    items.forEach(function (item) {
+      var b = document.createElement('button');
+      b.className = 'chip' + (item === current ? ' active' : '');
+      b.textContent = item;
+      b.onclick = function () { onPick(item); };
+      container.appendChild(b);
+    });
+  }
+
+  function render(s) {
+    state = s;
+    var cam = s.camera;
+    var running = s.running;
+
+    var st = el('status');
+    st.textContent = running ? 'live' : (s.error ? 'error' : 'stopped');
+    st.className = 'pill ' + (running ? 'on' : 'off');
+    if (s.error) { st.textContent = 'error: ' + s.error; }
+    el('device').textContent = s.device || '';
+    el('placeholder').style.display = running ? 'none' : 'block';
+    var img = el('preview');
+    if (running && img.dataset.bound !== '1') {
+      img.src = '/video?' + Date.now();
+      img.dataset.bound = '1';
+    }
+    if (!running && img.dataset.bound === '1') {
+      img.removeAttribute('src');
+      img.dataset.bound = '';
+    }
+    img.hidden = !running;
+
+    var base = s.url || '';
+    el('url').textContent = base;
+    el('openStream').href = base + '/video';
+    el('openAudio').href = base + '/audio';
+
+    el('statRes').textContent = s.width ? s.width + ' x ' + s.height : '—';
+    el('statFps').textContent = running ? s.fps.toFixed(1) + ' fps' : '—';
+    el('statClients').textContent = s.videoClients;
+    el('statAudio').textContent = s.audioActive ? 'streaming' : 'off';
+
+    chips(el('resChips'), s.resolutions, cam.resolution, function (v) { set('resolution', v); });
+    chips(el('lensChips'), s.lenses, cam.lens, function (v) { set('lens', v); });
+
+    el('fps').value = String(cam.fps);
+    el('quality').value = cam.quality; el('qualityOut').textContent = cam.quality;
+
+    el('zoom').max = String(Math.max(1, s.maxZoom).toFixed(1));
+    el('zoom').value = cam.zoom; el('zoomOut').textContent = Number(cam.zoom).toFixed(1) + 'x';
+    el('mirror').checked = cam.mirror;
+    el('torch').checked = cam.torch;
+    el('rotation').value = String(cam.rotation);
+
+    el('manual').checked = cam.manualExposure;
+    el('iso').min = String(s.minIso); el('iso').max = String(s.maxIso);
+    el('iso').value = cam.iso; el('isoOut').textContent = cam.iso;
+    el('ev').value = cam.exposureCompensation;
+    el('evOut').textContent = (cam.exposureCompensation > 0 ? '+' : '') + cam.exposureCompensation;
+
+    // Shutter slider is logarithmic between the sensor's own limits.
+    var lo = Math.log(s.minExposureNs), hi = Math.log(s.maxExposureNs);
+    var t = (Math.log(Math.max(1, cam.exposureNs)) - lo) / (hi - lo);
+    el('shutter').value = String(Math.round(t * 100));
+    el('shutterOut').textContent = shutterLabel(cam.exposureNs);
+
+    var awb = el('awb');
+    if (awb.options.length !== s.awbModes.length) {
+      awb.innerHTML = '';
+      s.awbModes.forEach(function (m) {
+        var o = document.createElement('option'); o.value = m; o.textContent = m; awb.appendChild(o);
+      });
+    }
+    awb.value = cam.awb;
+    el('gainR').value = cam.wbGainR; el('gainROut').textContent = Number(cam.wbGainR).toFixed(2);
+    el('gainB').value = cam.wbGainB; el('gainBOut').textContent = Number(cam.wbGainB).toFixed(2);
+
+    var focus = el('focus');
+    if (focus.options.length !== s.focusModes.length) {
+      focus.innerHTML = '';
+      s.focusModes.forEach(function (m) {
+        var o = document.createElement('option'); o.value = m; o.textContent = m; focus.appendChild(o);
+      });
+    }
+    focus.value = cam.focus;
+    el('focusDistance').value = cam.focusDistance;
+    el('focusOut').textContent = Number(cam.focusDistance).toFixed(1) + ' dpt';
+
+    el('audio').checked = cam.audio;
+    el('audioGain').value = cam.audioGain;
+    el('audioGainOut').textContent = Number(cam.audioGain).toFixed(1) + 'x';
+  }
+
+  function shutterLabel(ns) {
+    var seconds = ns / 1e9;
+    if (seconds >= 0.5) return seconds.toFixed(1) + ' s';
+    return '1/' + Math.round(1 / seconds) + ' s';
+  }
+
+  // ---- wiring -------------------------------------------------------------
+  el('btnStart').onclick = function () { api('/api/start').then(render); };
+  el('btnStop').onclick = function () { api('/api/stop').then(render); };
+  el('btnSnapshot').onclick = function () {
+    var a = document.createElement('a');
+    a.href = '/snapshot.jpg?t=' + Date.now();
+    a.download = 'webcam-' + Date.now() + '.jpg';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  el('btnCopy').onclick = function () {
+    var text = el('url').textContent;
+    if (navigator.clipboard) { navigator.clipboard.writeText(text); }
+    el('btnCopy').textContent = 'Copied';
+    setTimeout(function () { el('btnCopy').textContent = 'Copy URL'; }, 1200);
+  };
+
+  el('fps').onchange = function () { set('fps', this.value); };
+  el('quality').oninput = function () { el('qualityOut').textContent = this.value; };
+  el('quality').onchange = function () { set('quality', this.value); };
+  el('zoom').oninput = function () { el('zoomOut').textContent = Number(this.value).toFixed(1) + 'x'; };
+  el('zoom').onchange = function () { set('zoom', this.value); };
+  el('mirror').onchange = function () { set('mirror', this.checked ? 1 : 0); };
+  el('torch').onchange = function () { set('torch', this.checked ? 1 : 0); };
+  el('rotation').onchange = function () { set('rotation', this.value); };
+  el('manual').onchange = function () { set('manual', this.checked ? 1 : 0); };
+  el('iso').oninput = function () { el('isoOut').textContent = this.value; };
+  el('iso').onchange = function () { set('iso', this.value); };
+  el('ev').oninput = function () {
+    el('evOut').textContent = (this.value > 0 ? '+' : '') + this.value;
+  };
+  el('ev').onchange = function () { set('ev', this.value); };
+  el('shutter').oninput = function () {
+    if (!state) return;
+    var lo = Math.log(state.minExposureNs), hi = Math.log(state.maxExposureNs);
+    var ns = Math.exp(lo + (hi - lo) * (this.value / 100));
+    el('shutterOut').textContent = shutterLabel(ns);
+    this.dataset.pending = String(Math.round(ns / 1000));
+  };
+  el('shutter').onchange = function () {
+    if (this.dataset.pending) { set('exposureUs', this.dataset.pending); }
+  };
+  el('awb').onchange = function () { set('awb', this.value); };
+  el('gainR').oninput = function () { el('gainROut').textContent = Number(this.value).toFixed(2); };
+  el('gainR').onchange = function () { set('gainR', this.value); };
+  el('gainB').oninput = function () { el('gainBOut').textContent = Number(this.value).toFixed(2); };
+  el('gainB').onchange = function () { set('gainB', this.value); };
+  el('focus').onchange = function () { set('focus', this.value); };
+  el('focusDistance').oninput = function () {
+    el('focusOut').textContent = Number(this.value).toFixed(1) + ' dpt';
+  };
+  el('focusDistance').onchange = function () { set('focusDistance', this.value); };
+  el('audio').onchange = function () { set('audio', this.checked ? 1 : 0); };
+  el('audioGain').oninput = function () {
+    el('audioGainOut').textContent = Number(this.value).toFixed(1) + 'x';
+  };
+  el('audioGain').onchange = function () { set('audioGain', this.value); };
+
+  api('/api/state').then(render).catch(function () {
+    el('status').textContent = 'offline';
+    el('status').className = 'pill off';
+  });
+  setInterval(function () {
+    if (document.hidden) return;
+    api('/api/state').then(render).catch(function () {});
+  }, 2000);
+})();
+</script>
+</body>
+</html>

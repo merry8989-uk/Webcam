@@ -1,0 +1,31 @@
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.idea/
+android/.kotlin/
+*.apk
+*.aab
+*.iml
+
+# Signing material — never commit these
+*.jks
+*.keystore
+*.p12
+release.p12
+keystore.b64
+SIGNING.txt
+
+# Python
+__pycache__/
+*.py[cod]
+windows/.venv/
+.venv/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

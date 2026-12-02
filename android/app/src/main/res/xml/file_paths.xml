@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Where the updater writes the downloaded APK. -->
+    <cache-path name="updates" path="." />
+    <!-- Where diagnostics exports are written before sharing. -->
+    <files-path name="logs" path="logs/" />
+</paths>

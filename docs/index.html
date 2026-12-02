@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireless Webcam — use your Android phone as a webcam</title>
+<meta name="description" content="Use your Android phone's camera as a webcam on Windows, macOS or Linux over Wi-Fi or USB. MJPEG video, live audio, remote ISO/exposure/white-balance control. Free, no ads, no watermark.">
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #151922; --line: #242a36; --text: #e8edf6;
+    --dim: #93a0b5; --accent: #4fc3f7; --good: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  header.hero {
+    padding: 64px 0 48px; border-bottom: 1px solid var(--line);
+    background: radial-gradient(1200px 400px at 50% -100px, rgba(79,195,247,.16), transparent 70%);
+  }
+  .badge {
+    display: inline-block; font-size: 12.5px; letter-spacing: .4px;
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px;
+    color: var(--dim); margin-bottom: 18px;
+  }
+  h1 { font-size: 40px; line-height: 1.15; margin: 0 0 14px; letter-spacing: -.5px; }
+  h1 span { color: var(--accent); }
+  .lede { font-size: 18px; color: var(--dim); max-width: 720px; margin: 0 0 26px; }
+  .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 12px 20px; border-radius: 10px;
+    border: 1px solid var(--line); color: var(--text); text-decoration: none;
+    font-weight: 600; font-size: 15px;
+  }
+  .btn.primary { background: var(--accent); color: #04222f; border-color: var(--accent); }
+  .btn:hover { border-color: var(--accent); }
+  h2 { font-size: 24px; margin: 48px 0 8px; letter-spacing: -.2px; }
+  h3 { font-size: 17px; margin: 26px 0 6px; }
+  p, li { color: #c8d2e0; }
+  .sub { color: var(--dim); margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
+  code {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+    padding: 2px 6px; font-size: 14px; color: var(--accent);
+  }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; overflow-x: auto; font-size: 14px;
+  }
+  pre code { background: none; border: 0; padding: 0; color: #d7e3f4; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 18px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h3 { margin-top: 0; }
+  .card p { margin: 6px 0 0; font-size: 14.5px; color: var(--dim); }
+  .flow {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px; color: #b9c7da; white-space: pre; overflow-x: auto;
+  }
+  footer {
+    margin-top: 64px; border-top: 1px solid var(--line); background: var(--panel);
+    padding: 36px 0 44px;
+  }
+  footer .who { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+  footer .tag { color: var(--dim); font-size: 14px; margin-bottom: 16px; }
+  footer a { text-decoration: none; }
+  .follow {
+    display: inline-block; margin-top: 12px; padding: 11px 18px; border-radius: 10px;
+    background: var(--accent); color: #04222f; font-weight: 700; text-decoration: none;
+  }
+  .note { font-size: 13.5px; color: var(--dim); }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="badge">Android app · Windows receiver · MIT licensed</div>
+    <h1>Your phone is the <span>webcam</span>.</h1>
+    <p class="lede">
+      Wireless Webcam turns an Android phone into a camera for Zoom, Teams, Meet,
+      OBS or anything else — over Wi-Fi or a USB cable. No cloud, no account,
+      no watermark, no ads. Full manual control of ISO, shutter and white
+      balance from your desk.
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/merry8989-uk/wireless-webcam/releases/latest">Download the APK</a>
+      <a class="btn" href="https://github.com/merry8989-uk/wireless-webcam">Source on GitHub</a>
+    </div>
+    <p class="note" style="margin-top:18px">Version 1.0.0 · Android 8.0+ · Windows 10/11 receiver · macOS and Linux via OBS or a browser</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <h2>How it works</h2>
+  <p class="sub">The phone runs a small web server. Nothing is uploaded anywhere; the PC connects straight to the phone on your own network.</p>
+  <div class="flow">   Android phone                          PC / Mac
+   ┌──────────────────────┐               ┌───────────────────────────────┐
+   │ CameraX → JPEG       │  MJPEG :8080  │ Browser / OBS browser source  │
+   │ AudioRecord → PCM    │ ────────────► │ VLC                           │
+   │ HTTP server          │  WAV  :8080   │ Windows receiver → virtual cam│
+   │ Control API          │ ◄──────────── │ Zoom / Teams / Meet           │
+   └──────────────────────┘   JSON        └───────────────────────────────┘</div>
+
+  <h2>Three steps</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>1 · Start on the phone</h3>
+      <p>Open the app, grant camera and microphone, press <strong>Start webcam</strong>. It shows a URL such as <code>http://192.168.1.5:8080</code>.</p>
+    </div>
+    <div class="card">
+      <h3>2 · Open it on the PC</h3>
+      <p>That URL is the live preview and the complete control panel — no install needed. Or run the Windows receiver for a virtual camera.</p>
+    </div>
+    <div class="card">
+      <h3>3 · Pick the camera</h3>
+      <p>In Zoom, Teams or Meet choose <strong>OBS Virtual Camera</strong> (Windows and macOS) — the phone now appears as a normal webcam.</p>
+    </div>
+  </div>
+
+  <h2>Every feature</h2>
+
+  <h3>Streaming</h3>
+  <table>
+    <tr><th>Feature</th><th>What it does</th></tr>
+    <tr><td>Wi-Fi</td><td>The phone listens on port 8080 and shows its address with a copy button. Same network as the PC, nothing else.</td></tr>
+    <tr><td>USB</td><td><code>adb reverse tcp:8080 tcp:8080</code> forwards the port over the cable; open <code>http://127.0.0.1:8080</code>. Lower latency, no router involved.</td></tr>
+    <tr><td>Screen off</td><td>A foreground service with the camera and microphone types plus a partial wake lock keeps frames flowing with the display off.</td></tr>
+    <tr><td>Resolution</td><td>720p, 1080p, 1440p, 4K or Auto. 4K is offered only where the sensor supports it; the app always shows the size actually streaming.</td></tr>
+    <tr><td>Frame rate</td><td>15, 24, 30 or 60 fps, applied at the encoder.</td></tr>
+    <tr><td>JPEG quality</td><td>40–100. Lower it when Wi-Fi is the bottleneck.</td></tr>
+    <tr><td>Audio</td><td>Live 48 kHz mono PCM16 WAV at <code>/audio</code>. Works in VLC, ffmpeg, browsers, and through VB-Audio Cable as a microphone.</td></tr>
+    <tr><td>Snapshot</td><td><code>/snapshot.jpg</code> for a single still, or the Snapshot button.</td></tr>
+    <tr><td>Custom port</td><td>1024–65535, in Settings.</td></tr>
+  </table>
+
+  <h3>Camera control</h3>
+  <table>
+    <tr><th>Feature</th><th>What it does</th></tr>
+    <tr><td>Pinch to zoom</td><td>Pinch on the phone preview, or drag the zoom slider anywhere — the phone, the browser panel, the Windows receiver.</td></tr>
+    <tr><td>Mirroring</td><td>Flips the frame for a selfie view, applied while encoding.</td></tr>
+    <tr><td>Rotation</td><td>0°, 90°, 180° or 270° on top of the sensor orientation, for any mounting angle.</td></tr>
+    <tr><td>Manual ISO</td><td>Sensor sensitivity from the camera's own range, with the range read from the device.</td></tr>
+    <tr><td>Manual shutter</td><td>Exposure time in nanoseconds, from the sensor's minimum to its maximum, on a logarithmic slider shown as 1/x s.</td></tr>
+    <tr><td>Exposure compensation</td><td>EV from −3 to +3 in auto mode.</td></tr>
+    <tr><td>White balance</td><td>Auto, incandescent, fluorescent, daylight, cloudy, shade — plus manual red and blue gains.</td></tr>
+    <tr><td>Focus</td><td>Continuous, auto, or manual with a dioptre slider.</td></tr>
+    <tr><td>Torch</td><td>The phone's LED, from any of the three surfaces.</td></tr>
+    <tr><td>Front or back camera</td><td>Switch lens without restarting the app.</td></tr>
+    <tr><td>No watermark</td><td>Nothing is drawn over the picture, ever.</td></tr>
+  </table>
+
+  <h3>Windows receiver</h3>
+  <table>
+    <tr><th>Feature</th><th>What it does</th></tr>
+    <tr><td>Virtual camera</td><td>Sends frames to OBS Virtual Camera (or UnityCapture) so Zoom, Teams, Meet and OBS list the phone as a camera. Choose 640×480, 720p or 1080p at 15–60 fps.</td></tr>
+    <tr><td>Live preview</td><td>See exactly what the phone sends, with a frame-rate readout.</td></tr>
+    <tr><td>Remote controls</td><td>Zoom, quality, ISO, mirror, torch, resolution and microphone — the same settings as the phone, in sync both ways.</td></tr>
+    <tr><td>Audio</td><td>Plays the phone's microphone on the PC (optional <code>sounddevice</code>), so it can be routed to a virtual mic.</td></tr>
+    <tr><td>Snapshot</td><td>Saves a JPEG to the folder the receiver runs from.</td></tr>
+  </table>
+
+  <h3>App</h3>
+  <table>
+    <tr><th>Feature</th><th>What it does</th></tr>
+    <tr><td>Full-screen UI</td><td>Immersive by default, live preview, status pill, client count, frame rate.</td></tr>
+    <tr><td>Settings</td><td>Theme (light/dark/system), six accent colours, text size, port, resolution, frame rate, quality, mirror, microphone, lens, rotation, white balance, focus.</td></tr>
+    <tr><td>Every setting persists</td><td>Saved to the device and applied immediately — no dead toggles.</td></tr>
+    <tr><td>Diagnostics</td><td>Log collection is on by default. Export and share as .txt, .json, .md or .zip, or clear it.</td></tr>
+    <tr><td>In-app updates</td><td>Settings → About → Check for updates downloads the signed APK and hands it to the installer. No browser.</td></tr>
+    <tr><td>No ads, no tracking</td><td>No advertising ID, no billing, no analytics, no account. See the permission list below.</td></tr>
+  </table>
+
+  <h2>Install</h2>
+  <ol>
+    <li>Download the APK from <a href="https://github.com/merry8989-uk/wireless-webcam/releases/latest">Releases</a> and open it on the phone (allow installing from this source when asked).</li>
+    <li>Grant camera and microphone. Notifications are optional but let the stream URL stay visible.</li>
+    <li>Press <strong>Start webcam</strong>.</li>
+    <li>Windows: run <code>windows\run.bat</code> from the repository (needs Python 3 and OBS Studio for the virtual camera). macOS/Linux: open the URL, or add it as a browser source in OBS.</li>
+  </ol>
+
+  <h2>Permissions</h2>
+  <p class="sub">The app asks for exactly what a camera server needs, and nothing else.</p>
+  <table>
+    <tr><th>Permission</th><th>Why</th></tr>
+    <tr><td>Camera</td><td>It is the camera.</td></tr>
+    <tr><td>Microphone</td><td>Live audio, off with one switch.</td></tr>
+    <tr><td>Foreground service (camera + microphone)</td><td>Keeps streaming with the screen off and the app in the background.</td></tr>
+    <tr><td>Wake lock</td><td>Stops the phone sleeping mid-stream.</td></tr>
+    <tr><td>Internet, network state, Wi-Fi state</td><td>Serving the stream and showing the right address.</td></tr>
+    <tr><td>Notifications</td><td>The stream URL and a Stop button in the shade.</td></tr>
+    <tr><td>Install packages</td><td>In-app updates only; nothing installs silently.</td></tr>
+    <tr><td><em>Not requested:</em> advertising ID, billing, licence check, telephony</td><td>There are no ads, nothing to buy, and no call handling.</td></tr>
+  </table>
+  <p class="note">Line-by-line detail: <a href="https://github.com/merry8989-uk/wireless-webcam/blob/main/docs/PERMISSIONS.md">docs/PERMISSIONS.md</a></p>
+
+  <h2>HTTP API</h2>
+  <p class="sub">Everything the app and the receiver do is a plain HTTP call, so you can script it.</p>
+  <pre><code>GET /                 control panel (HTML)
+GET /video            MJPEG stream        multipart/x-mixed-replace
+GET /snapshot.jpg     one JPEG
+GET /audio            live WAV            48 kHz mono PCM16
+GET /api/state        settings + live state (JSON)
+GET /api/set?zoom=2&mirror=1&iso=800&manual=1
+GET /api/start        start the camera
+GET /api/stop         stop the camera
+GET /health           ok</code></pre>
+
+  <h2>Notes</h2>
+  <ul>
+    <li>4K over Wi-Fi is heavy (tens of Mbit/s). Use 1080p, lower the quality, or use USB.</li>
+    <li>Guest Wi-Fi networks often block device-to-device traffic — use USB or a hotspot.</li>
+    <li>Some manufacturers kill background services; set the app's battery usage to <em>Unrestricted</em> if streaming stops when the screen sleeps.</li>
+    <li>A system camera is a kernel driver, so the Windows receiver drives OBS Virtual Camera instead of installing one. That keeps the app store-safe and the PC driver-free.</li>
+  </ul>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="who">Amit Gupta</div>
+    <div class="tag">Apps, tools and experiments</div>
+    <p class="note">
+      Questions, bug reports, feature requests? Email
+      <a href="mailto:br19shc39@gmail.com">br19shc39@gmail.com</a> — every message
+      reaches me. Source, issues and releases live on
+      <a href="https://github.com/merry8989-uk/wireless-webcam">GitHub</a>.
+    </p>
+    <a class="follow" href="https://instagram.com/osintgram_io">Follow @osintgram_io on Instagram</a>
+    <p class="note" style="margin-top:14px">
+      If Wireless Webcam is useful to you, follow
+      <a href="https://instagram.com/osintgram_io">@osintgram_io</a> and send a DM
+      with what you would like next — suggestions and feedback shape what gets
+      built. MIT licensed · version 1.0.0
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

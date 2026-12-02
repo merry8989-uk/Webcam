@@ -1,0 +1,11 @@
+# Windows receiver dependencies.
+#
+# stream.py and the tests need nothing beyond the standard library.
+# These three are for the preview and the virtual camera:
+numpy>=1.24
+pillow>=10.0
+pyvirtualcam>=0.11
+#
+# Optional: hear the phone's microphone on this PC (and route it into Zoom or
+# Teams through VB-Audio Virtual Cable). Remove the '#' to install.
+# sounddevice>=0.4.6

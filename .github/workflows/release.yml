@@ -34,16 +34,20 @@ jobs:
           gradle-version: '8.9'
 
       - name: Decode release keystore
+        id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "KEYSTORE_BASE64 secret is missing — cannot sign a release." >&2
-            exit 1
+            echo "::warning::KEYSTORE_BASE64 is not set, so this tag cannot produce a signed release. Add the four signing secrets (see README) and re-run."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > release.p12
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Build signed release
+        if: steps.keystore.outputs.signed == 'true'
         env:
           KEYSTORE_PATH: release.p12
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -55,6 +59,7 @@ jobs:
           gradle --no-daemon --stacktrace assembleRelease bundleRelease
 
       - name: Verify the APK is signed with the release key
+        if: steps.keystore.outputs.signed == 'true'
         run: |
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "APK: $APK"
@@ -63,6 +68,7 @@ jobs:
           "$BT/apksigner" verify --print-certs "$APK"
 
       - name: Publish GitHub Release
+        if: steps.keystore.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
@@ -71,7 +77,7 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
 
       - name: Upload build outputs for inspection
-        if: always()
+        if: always() && steps.keystore.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: wireless-webcam-release

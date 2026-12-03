@@ -72,10 +72,16 @@ class WebcamService : LifecycleService() {
         }
     }
 
+    // Created eagerly. A `lateinit` property that nobody assigns only fails at
+    // the first use, in production, on a user's phone — which is exactly what
+    // 2.0.0 did. Anything that can be built without context is built here.
+    private val audioStreamer = AudioStreamer()
+
+    // These need the application context or the configured port, so they are
+    // assigned at the top of onCreate, before anything can touch them.
     private lateinit var engine: CameraEngine
     private lateinit var http: HttpServer
     private lateinit var server: WebServer
-    private lateinit var audioStreamer: AudioStreamer
 
     private val video = Broadcaster<ByteArray>(capacity = 1)
     private val audio = Broadcaster<ByteArray>(capacity = 8)

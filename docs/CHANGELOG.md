@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.1 — 2026-12-03
+
+### Fixed: the app crashed the moment streaming started
+
+`WebcamService` declared `audioStreamer` as `lateinit` and never assigned it, so
+the first line that touched it threw:
+
+```
+kotlin.UninitializedPropertyAccessException:
+  lateinit property audioStreamer has not been initialized
+  at WebcamService.onCreate(WebcamService.kt:106)
+```
+
+Reported from a TECNO LH8n on Android 14 through the in-app CrashGuard screen,
+which is exactly what that screen exists for.
+
+The field is now built at construction (`private val audioStreamer =
+AudioStreamer()`), so it cannot be forgotten again. The remaining `lateinit`
+fields are assigned at the top of `onCreate` and documented as such.
+
+This also explains the 1.0.0 report of the app stopping at launch: starting the
+webcam created the same service with the same unassigned field.
+
 ## 2.0.0 — 2026-12-03
 
 ### Security (breaking for unauthenticated clients)

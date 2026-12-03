@@ -39,12 +39,22 @@ What was actually run and measured for Webcam 2.0, and what could not be.
 
 ## Known issue carried into 2.0.0
 
-The 1.0.0 build installed on the reporting phone exits immediately at launch
-("Wireless Webcam keeps stopping"). No logcat was available, so the cause is not
-yet root-caused. 2.0.0 therefore ships `CrashGuard`: the first launch that dies
-writes the trace to `files/last_crash.txt`, and the next launch shows it as
-plain text on screen instead of dying again. That turns the report into a
-readable stack trace without adb.
+The 1.0.0 build installed on the reporting phone exited immediately at launch
+("Wireless Webcam keeps stopping"). No logcat was available, so 2.0.0 shipped
+`CrashGuard`: the first launch that dies writes the trace to
+`files/last_crash.txt`, and the next launch shows it as plain text on screen.
+
+That worked. The report came back from a TECNO LH8n (Android 14):
+
+```
+kotlin.UninitializedPropertyAccessException:
+  lateinit property audioStreamer has not been initialized
+  at WebcamService.onCreate(WebcamService.kt:106)
+```
+
+`audioStreamer` was declared `lateinit` and never assigned. **Fixed in 2.0.1** by
+building it at construction. The same defect explains the 1.0.0 report, since
+starting the webcam creates the same service.
 
 ## First-run checklist for a real device
 

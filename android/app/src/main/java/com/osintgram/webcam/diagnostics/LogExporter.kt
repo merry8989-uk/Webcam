@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
 import com.osintgram.webcam.core.DiagnosticsLogger
+import com.osintgram.webcam.core.Intents
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -50,7 +51,9 @@ object LogExporter {
             putExtra(Intent.EXTRA_SUBJECT, file.name)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Share diagnostics"))
+        // Application context: the chooser needs FLAG_ACTIVITY_NEW_TASK, which
+        // Intents.share adds for us.
+        Intents.share(context, send, "Share diagnostics")
     }
 
     private fun asMarkdown(raw: String, appName: String, version: String, stamp: String) =

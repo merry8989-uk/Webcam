@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.2 — 2026-12-04
+
+### Fixed: exporting diagnostics crashed the app
+
+Reported from the same TECNO LH8n through CrashGuard:
+
+```
+android.util.AndroidRuntimeException: Calling startActivity() from outside of
+  an Activity context requires the FLAG_ACTIVITY_NEW_TASK flag.
+  at com.osintgram.webcam.diagnostics.LogExporter.share(LogExporter.kt:53)
+```
+
+`LogExporter.share` ran with the application context and started the share
+chooser without `FLAG_ACTIVITY_NEW_TASK`, which Android refuses outside an
+activity. The same class of bug existed at four other call sites that happen to
+use an activity context today.
+
+Every activity launch now goes through `core/Intents.launch`, which always adds
+the flag and swallows the "no app can handle this" case. A new call site cannot
+reintroduce the crash.
+
 ## 2.0.1 — 2026-12-03
 
 ### Fixed: the app crashed the moment streaming started

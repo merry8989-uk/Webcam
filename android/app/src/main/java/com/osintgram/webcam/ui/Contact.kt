@@ -3,6 +3,7 @@ package com.osintgram.webcam.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.osintgram.webcam.core.Intents
 
 /**
  * The developer's profile and contact details, in one place. Change them here
@@ -21,10 +22,7 @@ object Contact {
 
     /** Opens Instagram — the app if installed, else the browser. */
     fun openInstagram(context: Context) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(INSTAGRAM_URL)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
+        Intents.launch(context, Intent(Intent.ACTION_VIEW, Uri.parse(INSTAGRAM_URL)))
     }
 
     /** Opens the user's mail app, addressed to the developer. */
@@ -33,8 +31,7 @@ object Contact {
             type = "text/plain"
             putExtra(Intent.EXTRA_EMAIL, arrayOf(EMAIL))
             putExtra(Intent.EXTRA_SUBJECT, subject)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(intent) }
+        Intents.launch(context, intent)
     }
 }

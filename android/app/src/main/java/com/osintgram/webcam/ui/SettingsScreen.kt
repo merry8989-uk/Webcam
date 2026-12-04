@@ -48,6 +48,7 @@ import androidx.core.content.ContextCompat
 import com.osintgram.webcam.core.CamController
 import com.osintgram.webcam.core.CamSettings
 import com.osintgram.webcam.core.DiagnosticsLogger
+import com.osintgram.webcam.core.Intents
 import com.osintgram.webcam.core.Prefs
 import com.osintgram.webcam.diagnostics.DiagnosticsSection
 import com.osintgram.webcam.svc.WebcamService
@@ -166,14 +167,13 @@ fun SettingsScreen() {
         )
         OutlinedButton(
             onClick = {
-                runCatching {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:${context.packageName}"),
-                        ),
-                    )
-                }
+                Intents.launch(
+                    context,
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${context.packageName}"),
+                    ),
+                )
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Open Android app settings") }

@@ -55,6 +55,7 @@ import androidx.core.content.ContextCompat
 import com.osintgram.webcam.app.SessionManager
 import com.osintgram.webcam.cam.CameraEngine
 import com.osintgram.webcam.core.CamController
+import com.osintgram.webcam.core.Intents
 import com.osintgram.webcam.core.Lens
 import com.osintgram.webcam.svc.WebcamService
 import kotlinx.coroutines.delay
@@ -364,5 +365,5 @@ private fun copy(context: Context, text: String) {
 }
 
 private fun open(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    Intents.launch(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 }

@@ -3,6 +3,7 @@ package com.osintgram.webcam.update
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import com.osintgram.webcam.core.Intents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -38,9 +39,12 @@ object AppUpdater {
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/vnd.android.package-archive")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                context.startActivity(intent)
+                if (!Intents.launch(context, intent)) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Android refused to open the installer"),
+                    )
+                }
                 Result.success(Unit)
             } catch (e: Exception) {
                 Result.failure(e)

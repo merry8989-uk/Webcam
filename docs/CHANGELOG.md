@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.1.0 — 2026-12-04
+
+### Camera screen
+
+- **No more black screen.** Before streaming, the screen binds its own camera,
+  so the preview is live the moment you open the app. Previously the picture
+  stayed black until the webcam service was running and paired.
+- **Camera-style controls over the picture.** Tap a label under the preview and
+  its slider opens right there: Zoom, Exposure (EV, plus manual ISO and
+  shutter), White balance (modes and R/B gains), Focus (mode and distance).
+  Tap Done to close.
+- **Grid overlay**: rule of thirds plus a centre cross, one tap on and off.
+- **Photos**: the round shutter saves the exact frame the stream is sending
+  (so mirror, rotation and the green screen are already applied), shows the
+  last two as thumbnails, opens any photo full screen, and shares it.
+- While the green screen is on, the preview shows the processed frames — what
+  you see is what the PC receives.
+
+### Green screen
+
+- Chroma key on the frame pipeline: a green backdrop is replaced with a flat
+  colour of your choice (five swatches) or with an image you pick from the
+  gallery.
+- Adjustable strength, so a dark or uneven green cloth can still be keyed.
+- The rule is pure Kotlin (`cam/ChromaKey.kt`) and unit tested: skin tones,
+  greys, reds and blues survive, dark green fabric in shadow is not keyed.
+
+### Notes
+
+- This is a real green screen: it needs a green cloth or wall behind you.
+  Automatic removal without a backdrop needs a segmentation model, which is a
+  separate decision (dependency, model download, device cost) and is not in
+  this build.
+- Video recording from the phone is not in this build; record on the PC with
+  OBS, which already receives the same stream.
+- Tests: 51 JVM tests, all green.
+
 ## 2.0.2 — 2026-12-04
 
 ### Fixed: exporting diagnostics crashed the app

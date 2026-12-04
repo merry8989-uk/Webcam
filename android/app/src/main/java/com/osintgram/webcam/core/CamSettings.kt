@@ -82,4 +82,17 @@ data class CamSettings(
     val focusDistance: Float = 0f,
     val audioEnabled: Boolean = true,
     val audioGain: Float = 1f,
+
+    // ---- green screen -----------------------------------------------------
+    /** Replace the background behind the subject (needs a green backdrop). */
+    val greenScreen: Boolean = false,
+    /** How strictly a pixel counts as background, 20..120. */
+    val greenThreshold: Int = 45,
+    /** Flat colour used where the background was keyed out. */
+    val backgroundColor: Long = 0xFF101014,
+    /** A picked image to put behind the subject instead of a flat colour. */
+    val backgroundImageUri: String = "",
+
+    // ---- preview helpers (not part of the stream) -------------------------
+    val grid: Boolean = false,
 )

@@ -103,6 +103,11 @@ object Prefs {
         mirror = sp?.getBoolean("cam_mirror", false) ?: false,
         audioEnabled = sp?.getBoolean("cam_audio", true) ?: true,
         rotation = sp?.getInt("cam_rotation", 0) ?: 0,
+        greenScreen = sp?.getBoolean("cam_green", false) ?: false,
+        greenThreshold = sp?.getInt("cam_green_threshold", 45) ?: 45,
+        backgroundColor = sp?.getLong("cam_background_color", 0xFF101014) ?: 0xFF101014,
+        backgroundImageUri = sp?.getString("cam_background_image", "") ?: "",
+        grid = sp?.getBoolean("cam_grid", false) ?: false,
     )
 
     fun saveCamDefaults(s: CamSettings) = edit {
@@ -113,5 +118,10 @@ object Prefs {
         it.putBoolean("cam_mirror", s.mirror)
         it.putBoolean("cam_audio", s.audioEnabled)
         it.putInt("cam_rotation", s.rotation)
+        it.putBoolean("cam_green", s.greenScreen)
+        it.putInt("cam_green_threshold", s.greenThreshold)
+        it.putLong("cam_background_color", s.backgroundColor)
+        it.putString("cam_background_image", s.backgroundImageUri)
+        it.putBoolean("cam_grid", s.grid)
     }
 }

@@ -1,12 +1,17 @@
 package com.osintgram.webcam.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -23,8 +28,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
 import com.osintgram.webcam.core.AwbMode
 import com.osintgram.webcam.core.CamController
 import com.osintgram.webcam.core.FocusMode
@@ -41,6 +52,21 @@ import com.osintgram.webcam.profile.ProfileStore
 fun StudioScreen() {
     val cam by CamController.settings.collectAsState()
     val state by CamController.state.collectAsState()
+    val context = LocalContext.current
+    val backgroundPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            CamController.update {
+                it.copy(backgroundImageUri = uri.toString(), greenScreen = true)
+            }
+        }
+    }
     var saved by remember { mutableStateOf(ProfileStore.saved()) }
     var profileName by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -224,6 +250,67 @@ fun StudioScreen() {
 
         HorizontalDivider()
 
+        SectionTitle(
+            "Background (green screen)",
+            "Put a green cloth behind you and the app swaps it out",
+        )
+        SwitchRow(
+            "Replace the background",
+            "Applies to the stream and to photos you take",
+            cam.greenScreen,
+        ) { value -> CamController.update { it.copy(greenScreen = value) } }
+        if (cam.greenScreen) {
+            FieldLabel("Strength  ${cam.greenThreshold}")
+            Slider(
+                value = cam.greenThreshold.toFloat(),
+                onValueChange = { value ->
+                    CamController.update { it.copy(greenThreshold = value.toInt()) }
+                },
+                valueRange = 10f..120f,
+            )
+            FieldLabel("Background colour")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                backgroundColours.forEach { colour ->
+                    val selected = cam.backgroundColor == colour && cam.backgroundImageUri.isBlank()
+                    Box(
+                        modifier = Modifier
+                            .size(if (selected) 34.dp else 28.dp)
+                            .clip(CircleShape)
+                            .background(Color(colour))
+                            .clickable {
+                                CamController.update {
+                                    it.copy(backgroundColor = colour, backgroundImageUri = "")
+                                }
+                            },
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = { backgroundPicker.launch(arrayOf("image/*")) }) {
+                    Text("Pick an image")
+                }
+                if (cam.backgroundImageUri.isNotBlank()) {
+                    OutlinedButton(onClick = {
+                        CamController.update { it.copy(backgroundImageUri = "") }
+                    }) { Text("Use colour") }
+                }
+            }
+            Text(
+                if (cam.backgroundImageUri.isBlank()) {
+                    "Using a flat colour behind you."
+                } else {
+                    "Using your image behind you."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        HorizontalDivider()
+
         SectionTitle("Profiles", "Presets apply through the same validation as the API")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ProfileStore.presets().take(2).forEach { profile ->
@@ -302,6 +389,10 @@ fun StudioScreen() {
         }
     }
 }
+
+private val backgroundColours = listOf(
+    0xFF101014, 0xFFFFFFFF, 0xFF0047BB, 0xFF2E7D32, 0xFF8D6E63,
+)
 
 private fun describe(name: String, rejected: List<String>): String =
     if (rejected.isEmpty()) "Applied \"$name\""

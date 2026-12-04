@@ -390,6 +390,10 @@ class CameraEngine(private val context: Context) {
             }
         }
 
+        if (s.greenScreen) {
+            applyChromaKey(bitmap, s)
+        }
+
         val out = ByteArrayOutputStream(256 * 1024)
         bitmap.compress(Bitmap.CompressFormat.JPEG, s.quality.coerceIn(30, 100), out)
         bitmap.recycle()
@@ -401,6 +405,59 @@ class CameraEngine(private val context: Context) {
         runCatching { analysis?.clearAnalyzer() }
         runCatching { provider?.unbindAll() }
         analysisExecutor.shutdown()
+    }
+
+    // ------------------------------------------------------- green screen ----
+
+    @Volatile
+    private var pixelBuffer: IntArray? = null
+
+    @Volatile
+    private var backgroundCache: Pair<String, IntArray>? = null
+
+    /**
+     * Keys the background out of [bitmap] in place. Buffers are reused so a
+     * 1080p frame does not allocate two new arrays every time.
+     */
+    private fun applyChromaKey(bitmap: Bitmap, s: CamSettings) {
+        val width = bitmap.width
+        val height = bitmap.height
+        val size = width * height
+        if (size <= 0) return
+
+        val buffer = pixelBuffer?.takeIf { it.size == size } ?: IntArray(size)
+        pixelBuffer = buffer
+        bitmap.getPixels(buffer, 0, width, 0, 0, width, height)
+
+        val config = ChromaKey.Config(
+            enabled = true,
+            dominance = s.greenThreshold.coerceIn(10, 160),
+            replacement = s.backgroundColor.toInt(),
+        )
+        ChromaKey.apply(buffer, config, backgroundPixels(width, height, s.backgroundImageUri))
+        bitmap.setPixels(buffer, 0, width, 0, 0, width, height)
+    }
+
+    /** The chosen background image, scaled to the frame and cached. */
+    private fun backgroundPixels(width: Int, height: Int, uri: String): IntArray? {
+        if (uri.isBlank()) return null
+        val key = "$uri@${width}x$height"
+        backgroundCache?.let { (cachedKey, pixels) -> if (cachedKey == key) return pixels }
+
+        val scaled = runCatching {
+            context.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { stream ->
+                val original = android.graphics.BitmapFactory.decodeStream(stream)
+                val resized = android.graphics.Bitmap.createScaledBitmap(original, width, height, true)
+                if (resized !== original) original.recycle()
+                resized
+            }
+        }.getOrNull() ?: return null
+
+        val pixels = IntArray(width * height)
+        scaled.getPixels(pixels, 0, width, 0, 0, width, height)
+        scaled.recycle()
+        backgroundCache = key to pixels
+        return pixels
     }
 
     companion object {

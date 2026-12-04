@@ -4,4 +4,6 @@
     <cache-path name="updates" path="." />
     <!-- Where diagnostics exports are written before sharing. -->
     <files-path name="logs" path="logs/" />
+    <!-- Photos taken on the camera screen, so they can be shared. -->
+    <external-files-path name="photos" path="Pictures/" />
 </paths>

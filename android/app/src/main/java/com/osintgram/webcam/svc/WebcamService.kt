@@ -172,8 +172,8 @@ class WebcamService : LifecycleService() {
         runCatching { http.stop() }
         runCatching { audioStreamer.stop() }
         audioRunning = false
-        // Every paired device is forgotten when streaming stops.
-        SessionManager.reset()
+        // Paired devices survive a stop now; only the live code is dropped.
+        SessionManager.forgetCode()
         metrics.reset()
         releaseWakeLock()
         CamController.updateState {

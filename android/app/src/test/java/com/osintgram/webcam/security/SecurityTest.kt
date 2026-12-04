@@ -66,6 +66,43 @@ class SessionStoreTest {
     private var now = 5_000_000L
     private val store = SessionStore(clock = { now }, ttlMs = 10_000L, maxSessions = 3)
 
+    private class FakeStorage : SessionStorage {
+        var saved: List<SessionStore.Session> = emptyList()
+        override fun load(): List<SessionStore.Session> = saved
+        override fun save(sessions: List<SessionStore.Session>) {
+            saved = sessions
+        }
+    }
+
+    @Test
+    fun `paired devices survive a restart`() {
+        val storage = FakeStorage()
+        val session = SessionStore(clock = { now }, storage = storage).issue("Studio PC")
+
+        val afterRestart = SessionStore(clock = { now }, storage = storage)
+        assertNotNull(afterRestart.validate(session.token))
+        assertEquals(1, afterRestart.count())
+    }
+
+    @Test
+    fun `revoking a device clears the stored copy`() {
+        val storage = FakeStorage()
+        val first = SessionStore(clock = { now }, storage = storage)
+        val session = first.issue("PC")
+        first.revoke(session.token)
+
+        assertEquals(0, SessionStore(clock = { now }, storage = storage).count())
+    }
+
+    @Test
+    fun `expired stored devices are not loaded back`() {
+        val storage = FakeStorage()
+        SessionStore(clock = { now }, ttlMs = 1_000L, storage = storage).issue("PC")
+        now += 2_000L
+
+        assertEquals(0, SessionStore(clock = { now }, ttlMs = 1_000L, storage = storage).count())
+    }
+
     @Test
     fun `issued token validates and can be revoked`() {
         val session = store.issue("Studio PC")
@@ -163,5 +200,32 @@ class RequestAuthorizerTest {
         sessions.issue("PC")
         val verdict = authorizer.authorize(mapOf("authorization" to "Bearer wrong"))
         assertTrue(verdict is RequestAuthorizer.Verdict.Denied)
+    }
+
+    @Test
+    fun `anonymous clients are let through when the code is switched off`() {
+        val open = RequestAuthorizer(sessions) { true }
+        val verdict = open.authorize(emptyMap())
+
+        assertTrue(verdict is RequestAuthorizer.Verdict.Allowed)
+        assertNull((verdict as RequestAuthorizer.Verdict.Allowed).session)
+    }
+
+    @Test
+    fun `a paired device is still identified in open mode`() {
+        val open = RequestAuthorizer(sessions) { true }
+        val session = sessions.issue("Studio PC")
+
+        val verdict = open.authorize(mapOf("authorization" to "Bearer ${session.token}"))
+        assertEquals(
+            "Studio PC",
+            (verdict as RequestAuthorizer.Verdict.Allowed).session?.deviceName,
+        )
+    }
+
+    @Test
+    fun `closed mode still refuses anonymous clients`() {
+        val closed = RequestAuthorizer(sessions) { false }
+        assertTrue(closed.authorize(emptyMap()) is RequestAuthorizer.Verdict.Denied)
     }
 }

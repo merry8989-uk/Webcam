@@ -13,6 +13,8 @@ data class AppSettings(
     val diagnosticsEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val port: Int = 8080,
+    /** When false, any device on the LAN can watch without a pairing code. */
+    val requirePairing: Boolean = true,
 )
 
 /**
@@ -31,6 +33,7 @@ object Prefs {
     private const val KEY_DIAGNOSTICS = "diagnostics"
     private const val KEY_NOTIFICATIONS = "notifications"
     private const val KEY_PORT = "port"
+    private const val KEY_REQUIRE_PAIRING = "require_pairing"
 
     @Volatile
     private var sp: SharedPreferences? = null
@@ -49,6 +52,7 @@ object Prefs {
             diagnosticsEnabled = p.getBoolean(KEY_DIAGNOSTICS, true),
             notificationsEnabled = p.getBoolean(KEY_NOTIFICATIONS, true),
             port = p.getInt(KEY_PORT, 8080),
+            requirePairing = p.getBoolean(KEY_REQUIRE_PAIRING, true),
         )
     }
 
@@ -87,6 +91,11 @@ object Prefs {
     fun setPort(value: Int) {
         _app.value = _app.value.copy(port = value)
         edit { it.putInt(KEY_PORT, value) }
+    }
+
+    fun setRequirePairing(value: Boolean) {
+        _app.value = _app.value.copy(requirePairing = value)
+        edit { it.putBoolean(KEY_REQUIRE_PAIRING, value) }
     }
 
     fun reset() {

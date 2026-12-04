@@ -8,8 +8,16 @@ package com.osintgram.webcam.security
  * session, whether it arrives as `Authorization: Bearer <token>` (scripts,
  * Windows/Rust receiver) or as the `ww_session` cookie (the browser, which
  * cannot set headers on an `<img>` stream).
+ *
+ * [allowAnonymous] is the "same Wi-Fi, no code" mode the user can switch on:
+ * when it returns true, a request with no session is let through as an
+ * anonymous client. It is a deliberate trade of security for convenience and
+ * the app says so next to the switch.
  */
-class RequestAuthorizer(private val sessions: SessionStore) {
+class RequestAuthorizer(
+    private val sessions: SessionStore,
+    private val allowAnonymous: () -> Boolean = { false },
+) {
 
     sealed interface Verdict {
         data class Allowed(val session: SessionStore.Session?) : Verdict
@@ -19,14 +27,13 @@ class RequestAuthorizer(private val sessions: SessionStore) {
     fun authorize(headers: Map<String, String>): Verdict {
         val token = bearerToken(headers) ?: cookieToken(headers)
         val session = sessions.validate(token)
-        if (session == null) {
-            return Verdict.Denied(
-                status = 401,
-                code = "UNAUTHORIZED",
-                message = "Pair this device with the code shown on the phone.",
-            )
-        }
-        return Verdict.Allowed(session)
+        if (session != null) return Verdict.Allowed(session)
+        if (allowAnonymous()) return Verdict.Allowed(null)
+        return Verdict.Denied(
+            status = 401,
+            code = "UNAUTHORIZED",
+            message = "Pair this device with the code shown on the phone.",
+        )
     }
 
     fun bearerToken(headers: Map<String, String>): String? {

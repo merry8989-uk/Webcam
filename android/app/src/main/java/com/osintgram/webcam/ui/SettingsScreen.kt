@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.osintgram.webcam.app.SessionManager
 import com.osintgram.webcam.core.CamController
 import com.osintgram.webcam.core.CamSettings
 import com.osintgram.webcam.core.DiagnosticsLogger
@@ -150,6 +151,26 @@ fun SettingsScreen() {
         )
         SwitchRow("Show the notification", "The stream URL and a Stop action in the shade", app.notificationsEnabled) {
             Prefs.setNotificationsEnabled(it)
+        }
+        SwitchRow(
+            "Require a pairing code",
+            if (app.requirePairing) {
+                "A device pairs once, then reconnects on its own."
+            } else {
+                "Off: anyone on this Wi-Fi can watch and control the camera."
+            },
+            app.requirePairing,
+        ) { enabled ->
+            Prefs.setRequirePairing(enabled)
+            if (enabled) SessionManager.forgetCode()
+        }
+        if (!app.requirePairing) {
+            Text(
+                "No code is asked for. That is fine on your own home Wi-Fi and a bad " +
+                    "idea on a shared or public network.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
 
         HorizontalDivider()

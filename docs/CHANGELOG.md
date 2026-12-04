@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.2.0 — 2026-12-05
+
+### Pair once, not every time
+
+Paired devices are now remembered on disk, so a PC that paired yesterday
+reconnects by itself. Sessions last seven days and survive stopping the webcam,
+restarting the app and rebooting the phone. The Devices tab still lists every
+paired client with a Revoke button and a "Disconnect all".
+
+### Same Wi-Fi, no code (a switch)
+
+Settings → Network → **Require a pairing code**. Turn it off and any device on
+the same Wi-Fi can open the address and watch, like 1.0 did — no code, ever.
+Turn it back on and the code is required again. The switch says plainly what it
+trades away, and the warning is red while it is off.
+
+Default stays on: a phone camera on a shared network is exactly the thing a code
+exists to protect.
+
+### Notes
+
+- Session tokens are private to the app but not hardware-backed; a rooted phone
+  can read them. Revoking a device invalidates its token immediately.
+- Tests: 57 JVM tests, all green (persistence across restarts, revocation
+  clearing storage, expiry of stored sessions, anonymous mode on and off).
+
 ## 2.1.0 — 2026-12-04
 
 ### Camera screen

@@ -167,9 +167,16 @@ fun DevicesScreen() {
 
         SectionTitle("How access works")
         Text(
-            "Video, audio, snapshots and every control route need a session. " +
-                "Sessions are held in memory only, so stopping the webcam signs " +
-                "every device out. Tokens never appear in a URL.",
+            "A device pairs once with the code and then reconnects by itself for " +
+                "seven days. Video, audio, snapshots and every control route need " +
+                "that session. Revoking a device logs it out immediately, and " +
+                "\"Disconnect all\" clears every one. Tokens never appear in a URL.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            "In Settings you can turn the code off entirely: then any device on " +
+                "this Wi-Fi can connect straight away, like the first version.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

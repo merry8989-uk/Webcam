@@ -5,6 +5,7 @@ import com.osintgram.webcam.core.CamController
 import com.osintgram.webcam.core.CrashGuard
 import com.osintgram.webcam.core.DiagnosticsLogger
 import com.osintgram.webcam.core.Prefs
+import com.osintgram.webcam.app.SessionManager
 import com.osintgram.webcam.profile.ProfileStore
 
 class WebcamApp : Application() {
@@ -19,6 +20,8 @@ class WebcamApp : Application() {
             DiagnosticsLogger.installCrashHandler()
             Prefs.init(this)
             ProfileStore.init(this)
+            // Paired devices are loaded from disk here, before any service runs.
+            SessionManager.init(this)
             DiagnosticsLogger.setEnabled(Prefs.app.value.diagnosticsEnabled)
             CamController.init(this)
             DiagnosticsLogger.log("app", "started v${BuildConfig.VERSION_NAME}")
